@@ -14,8 +14,16 @@ docker build -f "$root/evidence/Dockerfile" --build-arg OGMA_HEAD=7aed39730c6c44
 (cd monitor && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$root/evidence/generated.sha256"
 cp -r monitor/copilot/src "$root/evidence/"
 python3 "$checks/differential.py" monitor/copilot/src
-(cd ../curiosity_rover && docker build -t osrf/space-ros:curiosity_demo .)
+tar -czf "$root/evidence/monitor.tar.gz" monitor
+(
+    cd ../curiosity_rover
+    base=osrf/space-ros:jazzy-2026.10.0
+    digest=sha256:5347771f256a72e15a43bead3ac0fc2fda8fc50fb317b6d3561139bdb309516d
+    grep -Fx "FROM $base" Dockerfile
+    sed "1cFROM $base@$digest" Dockerfile > "$root/evidence/rover.Dockerfile"
+    docker build -f "$root/evidence/rover.Dockerfile" -t osrf/space-ros:curiosity_demo .
+)
 image=local/curiosity-ogma:qualification
 docker build -t "$image" monitor/
-docker image inspect --format '{{.Id}} {{.RepoDigests}}' osrf/space-ros:jazzy-2026.10.0 "$image"
+docker image inspect --format '{{.Id}} {{.RepoDigests}}' osrf/space-ros:curiosity_demo "$image"
 docker run --rm --network none -v "$checks:/checks:ro" --entrypoint /bin/bash "$image" /checks/native.sh
