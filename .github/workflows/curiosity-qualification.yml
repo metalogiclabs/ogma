@@ -1,0 +1,54 @@
+name: Curiosity acceptance
+on:
+  push:
+    branches: [qualification/space-ros-curiosity-ef4918f]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: space-ros/demos
+          ref: ef4918f96e1f8722e937305a6cf11c98ebfefe2f
+          path: demos
+          persist-credentials: false
+      - name: Generate, compile and replay
+        run: |
+          set -eo pipefail
+          mkdir evidence
+          git rev-parse HEAD HEAD^{tree} > evidence/revision
+          git -C demos rev-parse HEAD HEAD^{tree} >> evidence/revision
+          bash qualification/curiosity/build.sh 2>&1 | tee evidence/native.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: curiosity-native
+          path: evidence/
+          if-no-files-found: error
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check exact model and test controls
+        run: |
+          set -eo pipefail
+          cd qualification/curiosity
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          bash verify.sh | tee formal.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: curiosity-formal
+          path: qualification/curiosity/formal.log
+          if-no-files-found: error
