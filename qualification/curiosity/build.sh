@@ -8,12 +8,13 @@ git -C "$root" diff --exit-code 7aed39730c6c44ffac356908040296df916018bd HEAD --
 sha256sum manifest/* Dockerfile build.sh
 # Resolve the demo's tag once and build with its immutable commit.
 grep -Fx 'ARG OGMA_HEAD=v1.17.0' Dockerfile
-docker build --build-arg OGMA_HEAD=7aed39730c6c44ffac356908040296df916018bd \
+python3 "$checks/prepare.py" "$root/evidence/Dockerfile"
+docker build -f "$root/evidence/Dockerfile" --build-arg OGMA_HEAD=7aed39730c6c44ffac356908040296df916018bd \
     --output type=local,dest=./monitor .
 (cd monitor && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$root/evidence/generated.sha256"
 cp -r monitor/copilot/src "$root/evidence/"
 python3 "$checks/differential.py" monitor/copilot/src
-(cd ../curiosity_rover && ./build.sh)
+(cd ../curiosity_rover && docker build -t osrf/space-ros:curiosity_demo .)
 image=local/curiosity-ogma:qualification
 docker build -t "$image" monitor/
 docker image inspect --format '{{.Id}} {{.RepoDigests}}' osrf/space-ros:jazzy-2026.10.0 "$image"
